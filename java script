@@ -1,0 +1,70 @@
+const express = require('express');
+const mysql = require('mysql');
+const app = express();
+const port = 3000;
+
+// Плохое управление соединением
+let connection = mysql.createConnection({
+    host: 'localhost',
+    user: 'root',
+    password: 'password123', // Хардкод пароля!
+    database: 'test'
+});
+
+app.get('/api/users', (req, res) => {
+    const userId = req.query.id;
+    
+    // УЯЗВИМОСТЬ: SQL-инъекция
+    const sqlQuery = `SELECT * FROM users WHERE id = ${userId}`;
+    
+    connection.query(sqlQuery, (error, results) => {
+        if (error) {
+            console.log(error); // Логирование ошибки пользователю
+            res.status(500).send('Error');
+            return;
+        }
+        
+        // Потенциальный NPE
+        const userData = results[0];
+        const email = userData.email.toLowerCase(); // Если userData undefined
+        
+        res.json({ email: email });
+    });
+});
+
+// Слишком сложная функция
+function processOrder(order) {
+    let total = 0;
+    let tax = 0.2;
+    let shipping = 5;
+    
+    if (order && order.items) {
+        for (let i = 0; i < order.items.length; i++) {
+            const item = order.items[i];
+            if (item.price) {
+                total += item.price;
+                if (item.category === 'ELECTRONICS') {
+                    total += 10; // Дополнительная плата
+                }
+            }
+        }
+    }
+    
+    // Неиспользуемая переменная
+    const temporaryCalculation = total * 1.1;
+    
+    total = total + (total * tax) + shipping;
+    
+    // Возврат без проверки
+    return { total: total };
+}
+
+app.post('/api/order', (req, res) => {
+    const order = req.body;
+    const result = processOrder(order);
+    res.json(result);
+});
+
+app.listen(port, () => {
+    console.log(`Server running on port ${port}`);
+});
